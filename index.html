@@ -52,16 +52,16 @@
       }
 
       var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/web_fast.loader.js";
+      var loaderUrl = buildUrl + "/web4.loader.js";
       var config = {
         arguments: [],
-        dataUrl: buildUrl + "/web_fast.data.unityweb",
-        frameworkUrl: buildUrl + "/web_fast.framework.js.unityweb",
-        codeUrl: buildUrl + "/web_fast.wasm.unityweb",
+        dataUrl: buildUrl + "/web4.data.unityweb",
+        frameworkUrl: buildUrl + "/web4.framework.js.unityweb",
+        codeUrl: buildUrl + "/web4.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "Jelly Knights",
         productName: "Jelly Knights",
-        productVersion: "0.4.1",
+        productVersion: "0.4.2",
         showBanner: unityShowBanner,
         // errorHandler: function(err, url, line) {
         //    alert("error " + err + " occurred at line " + line);
@@ -116,6 +116,18 @@
         createUnityInstance(canvas, config, (progress) => {
           document.querySelector("#unity-progress-bar-full").style.width = 100 * progress + "%";
               }).then((unityInstance) => {
+                // Under 45 fps over 3 seconds: draw fewer pixels, once. "?fps" in the address shows the frame rate.
+                let n = 0, t0 = performance.now(), box = null;
+                if (location.search.includes("fps")) { box = document.createElement("div"); box.style = "position:fixed;left:50%;bottom:4px;transform:translateX(-50%);background:#000;color:#fff;font:16px sans-serif;padding:2px 8px;pointer-events:none"; document.body.appendChild(box); }
+                (function frame() {
+                  n++; const s = (performance.now() - t0) / 1000;
+                  if (s >= 3) {
+                    const fps = n / s, M = unityInstance.Module; n = 0; t0 = performance.now();
+                    if (fps < 45 && document.visibilityState == "visible" && (M.devicePixelRatio || 1) > 1.5) M.devicePixelRatio = 1.5;
+                    if (box) box.textContent = Math.round(fps) + " fps, x" + M.devicePixelRatio;
+                  }
+                  requestAnimationFrame(frame);
+                })();
                 document.querySelector("#unity-loading-bar").style.display = "none";
                 document.querySelector("#unity-fullscreen-button").onclick = () => {
                   unityInstance.SetFullscreen(1);
