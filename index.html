@@ -52,12 +52,12 @@
       }
 
       var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/web.loader.js";
+      var loaderUrl = buildUrl + "/web_fast.loader.js";
       var config = {
         arguments: [],
-        dataUrl: buildUrl + "/web.data.unityweb",
-        frameworkUrl: buildUrl + "/web.framework.js.unityweb",
-        codeUrl: buildUrl + "/web.wasm.unityweb",
+        dataUrl: buildUrl + "/web_fast.data.unityweb",
+        frameworkUrl: buildUrl + "/web_fast.framework.js.unityweb",
+        codeUrl: buildUrl + "/web_fast.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "Jelly Knights",
         productName: "Jelly Knights",
@@ -99,7 +99,7 @@
 
         // To lower canvas resolution on mobile devices to gain some
         // performance, uncomment the following line:
-        // config.devicePixelRatio = 1;
+        config.devicePixelRatio = Math.min(window.devicePixelRatio, 2);
 
 
       } else {
