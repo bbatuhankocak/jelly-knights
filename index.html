@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <title>Unity Web Player | Jelly Knights</title>
+    <title>Jelly Knights</title>
     <link rel="shortcut icon" href="TemplateData/favicon.ico">
     <link rel="stylesheet" href="TemplateData/style.css">
   </head>
@@ -52,16 +52,16 @@
       }
 
       var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/web6.loader.js";
+      var loaderUrl = buildUrl + "/web044.loader.js";
       var config = {
         arguments: [],
-        dataUrl: buildUrl + "/web6.data.unityweb",
-        frameworkUrl: buildUrl + "/web6.framework.js.unityweb",
-        codeUrl: buildUrl + "/web6.wasm.unityweb",
+        dataUrl: buildUrl + "/web044.data.unityweb",
+        frameworkUrl: buildUrl + "/web044.framework.js.unityweb",
+        codeUrl: buildUrl + "/web044.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "Jelly Knights",
         productName: "Jelly Knights",
-        productVersion: "0.4.3",
+        productVersion: "0.4.4",
         showBanner: unityShowBanner,
         // errorHandler: function(err, url, line) {
         //    alert("error " + err + " occurred at line " + line);
@@ -92,7 +92,7 @@
 
         var meta = document.createElement('meta');
         meta.name = 'viewport';
-        meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
+        meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes, viewport-fit=cover'; // cover: only then does the browser tell where the camera and the home bar are (Plugins/WebGL/SafeArea.jslib)
         document.getElementsByTagName('head')[0].appendChild(meta);
         document.querySelector("#unity-container").className = "unity-mobile";
         canvas.className = "unity-mobile";
