@@ -84,8 +84,27 @@ h2+.hint{margin-top:-6px}
 .meter b{position:absolute;top:0;bottom:0;background:#9fdcba;border-radius:3px}
 .meter i{position:absolute;top:-3px;bottom:-3px;width:4px;border-radius:2px;background:var(--ink)}
 #checks{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:4px}
-@media(max-width:1200px){body{height:auto}main{grid-template-columns:140px minmax(0,1fr) 270px}#board{flex:none}#ring{aspect-ratio:1}.right{grid-column:1/-1;grid-template:560px/320px 1fr}}
+@media(max-width:1200px){body{height:auto}header{flex-wrap:wrap}main{grid-template-columns:140px minmax(0,1fr) 270px}#board{flex:none}#ring{aspect-ratio:1}.right{grid-column:1/-1;grid-template:560px/320px 1fr}}
 @media(max-width:760px){main{grid-template-columns:1fr}.colors{grid-template-columns:repeat(8,1fr)}.tools{grid-template-columns:repeat(3,1fr)}.right{grid-template:560px auto/1fr}header{flex-wrap:wrap}}
+#auto{display:grid;gap:8px;background:#efebfb;border-radius:10px;padding:9px 11px;margin-bottom:12px}
+#follow{margin:0;min-height:34px}#auto label{display:flex;align-items:center;gap:8px;font-weight:600}#auto input{width:18px;height:18px;margin:0;accent-color:var(--accent)}
+.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;font-size:12px}
+.counts span{display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:14px}.counts button{width:26px;height:26px;padding:0;line-height:1}
+#dock.busy{opacity:.45}
+.lost{display:flex;align-items:flex-end;gap:2px;height:46px;margin-bottom:12px}
+.lost button{flex:1;min-width:0;height:100%;padding:0;border:0;border-radius:3px;background:#efebfb;display:flex;align-items:flex-end}.lost i{width:100%;background:var(--bad);border-radius:3px}
+.lost button[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}
+.shut{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-dasharray:7 6;pointer-events:none}
+.mirror{fill:none;stroke:#2b2350;stroke-width:3;pointer-events:none}
+#fresh{width:360px}#fresh form{display:grid;gap:12px}#fresh h2,#levels h2{font-size:15px;margin:0}
+.kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.kinds button{padding:6px 2px;white-space:nowrap}
+#fresh .row{margin:0}#fresh label{display:grid;gap:4px}
+#levels{width:min(1180px,94vw);height:90vh;max-height:none}#levels[open]{display:flex;flex-direction:column;gap:12px}
+#levels .bar{margin:0;flex-wrap:wrap}#levels label{display:flex;gap:6px;align-items:center}#levels .bar input{width:auto}
+#grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));align-content:start;gap:8px;padding:4px}
+#grid button{display:grid;justify-items:center;gap:4px;padding:6px 4px}#grid canvas{width:96px;height:96px}
+#grid .badge{font-size:12px;padding:1px 8px}
+select{font:inherit}dialog select{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
 </style>
 </head>
 <body>
@@ -93,13 +112,22 @@ h2+.hint{margin-top:-6px}
   <h1>Jelly Knights Level Editor</h1>
   <select id="level" aria-label="Level" disabled></select>
   <span class="badge" id="class"></span><span class="meta" id="size"></span>
+  <button id="fresher">New level</button><button id="another" hidden>Another</button><button id="overview">All levels</button>
   <span class="gap"></span>
   <button id="undo">Undo</button><button id="redo">Redo</button>
-  <button id="over">Start over</button><button id="open">Open</button><button id="save">Save</button><button id="play" class="main">Play</button>
+  <button id="over">Start over</button><button id="open">Open</button><button id="save">Save</button><button id="link">Copy link</button><button id="play" class="main">Play</button>
 </header>
 <div class="note" id="note" role="alert" hidden></div>
 <input type="file" id="file" accept=".txt,text/plain" hidden>
 <dialog id="shots"><form method="dialog"><label for="shotsN">Shots</label><input id="shotsN" type="number" min="1" max="99" required><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button value="ok" class="main">Set</button></form></dialog>
+<dialog id="fresh" aria-labelledby="freshT"><form method="dialog"><h2 id="freshT">New level</h2>
+  <div class="kinds" id="kinds" role="group" aria-label="Difficulty"></div>
+  <label>Place in the level sheet<select id="place"></select></label>
+  <div id="making" role="status" class="hint"></div>
+  <div class="row"><button type="button" id="notNow">Cancel</button><button type="button" id="create" class="main">Create</button></div></form></dialog>
+<dialog id="levels" aria-labelledby="levelsT"><div class="bar"><h2 id="levelsT">All levels</h2><span class="gap"></span>
+  <label>Difficulty<select id="only"><option value="">All</option></select></label><label><input type="checkbox" id="mine">Drafts only</label><button id="closeLevels">Close</button></div>
+  <div id="grid"></div></dialog>
 <main>
   <section class="panel">
     <h2>Colors</h2><div class="colors" id="colors"></div>
@@ -107,12 +135,13 @@ h2+.hint{margin-top:-6px}
     <h2>Shooters</h2><div class="tools" id="shooterTools"></div>
   </section>
   <section class="panel center">
-    <div class="bar"><h2>Ring</h2><span class="meta" id="spot">drag to paint</span><span class="gap"></span><button id="less">Remove ring</button><button id="more">Add ring</button></div>
-    <div id="board"><div id="side"><b id="when"></b><div id="strip" role="slider" tabindex="0" aria-label="Rings on the screen" aria-orientation="vertical" aria-valuemin="2"></div><button id="all" aria-pressed="false">Show all</button></div>
+    <div class="bar"><h2>Ring</h2><span class="meta" id="spot">drag to paint</span><span class="gap"></span><label class="meta">Symmetry <select id="parts"><option value="1">Off</option><option value="2">2 parts</option><option value="3">3 parts</option><option value="4">4 parts</option></select></label><button id="less">Remove ring</button><button id="more">Add ring</button></div>
+    <div id="board"><div id="side"><b id="when"></b><div id="strip" role="slider" tabindex="0" aria-label="Rings on the screen" aria-orientation="vertical"></div><button id="all" aria-pressed="false">Show all</button></div>
     <svg id="ring" viewBox="-300 -300 600 600" role="img" aria-label="The ring, seen from above"></svg></div>
   </section>
   <section class="panel">
-    <h2>Shooters</h2><p class="hint">Top row goes first. Drag to move, click to use the chosen tool.</p><div id="dock"></div>
+    <h2>Shooters</h2><div id="auto"><label><input type="checkbox" id="autoOn">Auto shooters</label><div class="hint" id="follow" role="status"></div>
+      <div class="counts" id="counts"></div></div><p class="hint">Top row goes first. Drag to move, click to use the chosen tool.</p><div id="dock"></div>
     <h2>Ammo</h2><p class="hint">shots loaded / shots needed</p><div id="ammo"></div>
     <div class="row"><button id="fix">Fix ammo</button><button id="deal">Deal again</button></div>
     <div id="ai"><h2>Assistant</h2><div class="row"><button data-ask="easier">Easier</button><button data-ask="harder">Harder</button><button data-ask="fix">Fix</button></div><button id="stop" hidden>Stop</button>
@@ -125,6 +154,7 @@ h2+.hint{margin-top:-6px}
       <h2>Difficulty</h2><div id="bot"></div>
       <div class="meter" aria-hidden="true"><b id="band"></b><i id="mark"></i></div>
       <div class="hint" id="goal"></div>
+      <h2 style="margin-top:12px">Where it is lost</h2><div class="hint" id="lostAt"></div><div class="lost" id="lost"></div>
       <ul id="checks"></ul>
     </div>
   </section>
@@ -134,11 +164,11 @@ const P={R:'#ff3b47',B:'#2a80ff',Y:'#ffd21f',G:'#2fd970',P:'#921fda',O:'#ff8a1f'
 const NAME={R:'Red',B:'Blue',Y:'Yellow',G:'Green',P:'Purple',O:'Orange',C:'Cyan',K:'Pink',S:'Stone'};
 // The rules live in the game (RingBench, RingLevels): this page draws, edits, undoes and saves, and asks the game through RingBridge.
 const CLASS=['Easy','Normal','Hard','Very hard'],GAMES=150,SLACK=18;   // SLACK: RingBench.Slack
-const shooter=t=>({c:t[0],n:parseInt(t.slice(1)),ice:/i/.test(t),lock:/x/.test(t),link:(t.match(/[a-h]$/)||[''])[0]});
+const shooter=t=>({c:t[0],n:parseInt(t.slice(1)),ice:/i/.test(t),key:/k/.test(t),link:(t.match(/[a-h]$/)||[''])[0]});
 // The text of RingHandmade, already read and found good by the game
-function parse(text){const o={rings:[],cols:[],big:[],key:null,crates:0};for(const line of text.trim().split('\n')){const[w,...a]=line.trim().split(/\s+/);
-  if(w=='ring')o.rings.push([...a[0]]);else if(w=='col')o.cols.push(a.map(shooter));else if(w=='key')o.key={k:+a[0],l:+a[1]};else if(w=='big')o.big.push({k:+a[0],l:+a[1]});else if(w=='crates')o.crates=+a[0]}return o}
-let L={rings:[],cols:[[],[],[],[]],big:[],key:null,crates:0},cur=null,tool='R',past=[],next=[],top_=2,all=false,moved=[],bot=null,found=null,searching=null;   // bot: {wins,games,done}, found: {errors,warnings}
+function parse(text){const o={rings:[],cols:[],big:[],locks:[],crates:0,auto:false};for(const line of text.trim().split('\n')){const[w,...a]=line.trim().split(/\s+/);
+  if(w=='ring')o.rings.push([...a[0]]);else if(w=='col')o.cols.push(a.map(shooter));else if(w=='lock')o.locks.push({k:+a[0],l:+a[1]});else if(w=='big')o.big.push({k:+a[0],l:+a[1]});else if(w=='crates')o.crates=+a[0]}return o}
+let L={rings:[],cols:[[],[],[],[]],big:[],locks:[],crates:0,auto:false},cur=null,tool='R',past=[],next=[],top_=2,all=false,moved=[],bot=null,found=null,searching=null,want=null,held=null,over=null,sampled=false,list='';   // want: the obstacles Auto was asked for, held: a deal the hand has stopped, over: the block under the pointer, bot: {wins,games,done,lost}, found: {errors,warnings}
 const $=id=>document.getElementById(id),W=36;
 const svg=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="#ffc21f" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const KEY=svg('<circle cx="7" cy="12" r="4"/><path d="M11 12h10v4M17 12v3"/>'),LOCK=svg('<rect x="5" y="11" width="14" height="9" rx="2" fill="#ffc21f"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
@@ -146,10 +176,17 @@ const KEY=svg('<circle cx="7" cy="12" r="4"/><path d="M11 12h10v4M17 12v3"/>'),L
 const swatch=s=>`<i style="border-radius:6px;${s}"></i>`;
 const button=(id,icon,label)=>`<button data-tool="${id}" aria-pressed="false">${icon}${label}</button>`;
 $('colors').innerHTML=Object.keys(P).map(c=>`<button class="jelly" style="--c:${P[c]}" data-tool="${c}" aria-label="${NAME[c]}" title="${NAME[c]}"></button>`).join('');
-$('ringTools').innerHTML=button('S',swatch('background:linear-gradient(#c4cad8,#7f899f)'),'Stone')+button('big',swatch('background:#ff4fb8;box-shadow:inset 0 5px 0 #fff7'),'Big jelly')+button('key',KEY,'Key');
-$('shooterTools').innerHTML=button('ice',swatch('background:#fff;box-shadow:inset 0 0 0 4px #8fdcf7'),'Ice')+button('link',LINK,'Chain')+button('lock',LOCK,'Lock')+button('ammo','<b>±</b>','Ammo')+button('del','<b>×</b>','Remove')+'<button id="crate" aria-pressed="false"><i style="border-radius:4px;background:#b9793f;box-shadow:inset 0 0 0 3px #8a5427"></i>Crate</button>';
+$('ringTools').innerHTML=button('S',swatch('background:linear-gradient(#c4cad8,#7f899f)'),'Stone')+button('big',swatch('background:#ff4fb8;box-shadow:inset 0 5px 0 #fff7'),'Big jelly')+button('lock',LOCK,'Lock');
+$('shooterTools').innerHTML=button('ice',swatch('background:#fff;box-shadow:inset 0 0 0 4px #8fdcf7'),'Ice')+button('link',LINK,'Chain')+button('key',KEY,'Key')+button('ammo','<b>±</b>','Ammo')+button('del','<b>×</b>','Remove')+'<button id="crate" aria-pressed="false"><i style="border-radius:4px;background:#b9793f;box-shadow:inset 0 0 0 3px #8a5427"></i>Crate</button>';
 
 const at=(k,l)=>L.big.findIndex(b=>k>=b.k&&k<b.k+3&&(l-b.l+W)%W<3);
+const KINDS={ice:['Ice',4],links:['Chains',3],locks:['Locks',3]};
+const obstacles=()=>{const f=L.cols.flat();return{ice:f.filter(s=>s.ice).length,links:f.filter(s=>s.link).length>>1,locks:f.filter(s=>s.key).length}},counts=()=>want||obstacles();
+// A block and all of its color that touch it: what a lock lies on (RingHandmade.Patch)
+function patch(k,l){const c=L.rings[k][l],all=[],been=new Set();for(const todo=[[k,l]];todo.length;){const[k,m]=todo.pop(),l=(m+W)%W;if(L.rings[k]?.[l]!=c||been.has(k*W+l))continue;been.add(k*W+l);all.push([k,l]);todo.push([k+1,l],[k-1,l],[k,l+1],[k,l-1])}return all}
+// Ring and ammo do not match: with Auto on, the shooters have not followed yet
+const behind=()=>Object.values(ammo()).some(a=>a.need!=a.have);
+const parts=()=>P[tool]||tool=='S'?+$('parts').value:1;
 function ammo(){const a={};for(const c in P)a[c]={need:0,have:0};
   L.rings.forEach((r,k)=>r.forEach((c,l)=>{if(P[c]&&at(k,l)<0)a[c].need++}));L.big.forEach(b=>a[L.rings[b.k][b.l]].need+=12);
   L.cols.flat().forEach(s=>a[s.c].have+=s.n);return a}
@@ -158,92 +195,128 @@ const IN=78,OUT=294,wide=()=>(OUT-IN)/(L.rings.length||1),pt=(r,l)=>{const a=l*M
 const arc=(r,a,b)=>`M${pt(r,a)}A${r} ${r} 0 0 0 ${pt(r,b)}`;
 function block(k,l,deep,lanes,color){const w=wide(),r0=IN+k*w+2.6,r1=IN+(k+deep)*w-2.6,p0=2.6/r0*W/6.283,p1=2.6/r1*W/6.283;
   return`<path class="cell${seen(k)?"":" away"}" fill="${color}" stroke="${color}" d="${arc(r0,l+p0,l+lanes-p0)}L${pt(r1,l+lanes-p1)}A${r1} ${r1} 0 0 1 ${pt(r1,l+p1)}Z"/><path class="shine" d="${arc(r1-1.5,l+p1*1.6,l+lanes-p1*1.6)}"/>`}
-// What is on the screen after top_-2 steps if nothing is shot: two rings at the start, one more with every step, seven at most (RingRules.Visible)
+// What is on the screen after top_-cur.start steps if nothing is shot: two or three rings at the start (Level.late), one more with every step, seven at most (RingRules.Visible)
 const seen=k=>all||k<top_&&k>=top_-7;
 const CASTLE=`<circle r="72" fill="#fff" stroke="#cfc6ea" stroke-width="2"/><circle r="60" fill="#f3e6c4" stroke="#d9975a" stroke-width="5"/>${[45,135,225,315].map(a=>`<circle cx="${32*Math.cos(a*Math.PI/180)}" cy="${32*Math.sin(a*Math.PI/180)}" r="17" fill="#dcd5f5" stroke="#fff" stroke-width="3"/>`).join('')}<circle r="8" fill="#2a80ff"/>`;
+// With symmetry on: where the brush will paint
+function mirror(){const g=$('mirror'),n=parts();if(!g)return;g.innerHTML=!over||n<2||!cur||!cur.editable||over[0]>=L.rings.length?'':Array.from({length:n},(_,i)=>{const w=wide(),r0=IN+over[0]*w+1,r1=r0+w-2,l=over[1]+W/n*i;return`<path class="mirror" d="${arc(r0,l,l+1)}L${pt(r1,l+1)}A${r1} ${r1} 0 0 1 ${pt(r1,l)}Z"/>`}).join('')}
 function draw(){
   let h='<circle r="299" fill="#ddd6f3"/>'+CASTLE;const mid=(k,l)=>pt(IN+k*wide(),l).split(' ');
   L.rings.forEach((r,k)=>r.forEach((c,l)=>{if(at(k,l)<0&&c!='.')h+=block(k,l,1,1,c=='S'?'#98a1b6':P[c])}));
   L.big.forEach(b=>{const[x,y]=mid(b.k+1.5,b.l+1.5);h+=block(b.k,b.l,3,3,P[L.rings[b.k][b.l]])+`<text class="top" x="${x}" y="${y}" dy="5" text-anchor="middle" fill="#fff" stroke="#2b2350" stroke-width="3" paint-order="stroke" font-weight="700" font-size="14">12</text>`});
-  if(L.key){const[x,y]=mid(L.key.k+.5,L.key.l+.5);h+=`<g class="top" transform="translate(${x-9} ${y-9})"><circle cx="9" cy="9" r="10" fill="#2b2350"/>${KEY.replace('<svg','<svg width="18" height="18"')}</g>`}
-  if(!all)for(const k of[Math.max(0,top_-7),top_])h+=`<circle class="top" r="${IN+k*wide()}" fill="none" stroke="#2b2350" stroke-width="2.5"/>`;
-  $('ring').innerHTML=h;
-  const N=L.rings.length;top_=Math.min(top_,N);
-  $('strip').innerHTML=L.rings.map((r,k)=>`<div class="${seen(k)?'':'far'}" style="grid-row:${N-k}">${k+1}<i style="background:linear-gradient(90deg,${r.map((c,l)=>`${c=='S'?'#98a1b6':P[c]||'#ddd6f3'} ${l/.36}% ${(l+1)/.36}%`).join()})"></i></div>`).join('')+(all?'':`<span id="frame" style="top:${(N-top_)/N*100}%;height:${(top_-Math.max(0,top_-7))/N*100}%"><b>↕</b></span>`);
-  $('when').textContent=all?'All rings':top_==2?'Start':`Step ${top_-2}`;$('all').setAttribute('aria-pressed',all);
-  const s=$('strip');s.ariaValueMax=N;s.ariaValueNow=top_;s.ariaValueText=`${$('when').textContent}, rings ${Math.max(1,top_-6)} to ${top_}`;
-  $('dock').innerHTML=L.cols.map((col,x)=>`<div class="col" data-x="${x}">${col.map((s,y)=>`<div role="button" tabindex="0" class="sh jelly ${y?'':'first'} ${s.ice?'ice':''} ${moved.includes(x+','+y)?'moved':''}" style="--c:${P[s.c]}" draggable="true" data-x="${x}" data-y="${y}" aria-label="${NAME[s.c]}, ${s.n} shots${s.ice?', ice':''}${s.lock?', locked':''}${s.link?', chained':''}">${s.n}${s.lock?LOCK:''}${s.link?LINK:''}</div>`).join('')}<button class="add" data-add="${x}" aria-label="Add a shooter to column ${x+1}">+</button></div>`).join('');
+  L.locks.forEach(o=>{const all=patch(o.k,o.l),sum=f=>all.reduce((n,p)=>n+f(p[1]*Math.PI*2/W),0),[x,y]=mid(all.reduce((n,p)=>n+p[0],0)/all.length+.5,Math.atan2(sum(Math.sin),sum(Math.cos))*W/6.283+.5),w=wide();
+    h+=all.map(([k,l])=>{const r=IN+(k+.5)*w;return`<path class="shut" d="${arc(r,l,l+1)}"/>`}).join('')+`<g class="top" transform="translate(${x-9} ${y-9})"><circle cx="9" cy="9" r="12" fill="#2b2350"/>${LOCK.replace('<svg','<svg width="18" height="18"')}</g>`});
+  if(!all)for(const k of[Math.max(0,top_-7),Math.min(top_,L.rings.length)])h+=`<circle class="top" r="${IN+k*wide()}" fill="none" stroke="#2b2350" stroke-width="2.5"/>`;
+  $('ring').innerHTML=h+'<g id="mirror"></g>';mirror();
+  const N=L.rings.length;top_=Math.min(top_,N+6);const up=Math.min(top_,N);   // past N every ring is in and the last ones close in
+  $('strip').innerHTML=L.rings.map((r,k)=>`<div class="${seen(k)?'':'far'}" style="grid-row:${N-k}">${k+1}<i style="background:linear-gradient(90deg,${r.map((c,l)=>`${c=='S'?'#98a1b6':P[c]||'#ddd6f3'} ${l/.36}% ${(l+1)/.36}%`).join()})"></i></div>`).join('')+(all?'':`<span id="frame" style="top:${(N-up)/N*100}%;height:${(up-Math.max(0,top_-7))/N*100}%"><b>↕</b></span>`);
+  $('when').textContent=all?'All rings':!cur||top_==cur.start?'Start':`Step ${top_-cur.start}`;$('all').setAttribute('aria-pressed',all);
+  const s=$('strip');s.ariaValueMin=cur?cur.start:2;s.ariaValueMax=N+6;s.ariaValueNow=top_;s.ariaValueText=`${$('when').textContent}, rings ${Math.max(1,top_-6)} to ${up}`;
+  $('dock').innerHTML=L.cols.map((col,x)=>`<div class="col" data-x="${x}">${col.map((s,y)=>`<div role="button" tabindex="0" class="sh jelly ${y?'':'first'} ${s.ice?'ice':''} ${moved.includes(x+','+y)?'moved':''}" style="--c:${P[s.c]}" draggable="true" data-x="${x}" data-y="${y}" aria-label="${NAME[s.c]}, ${s.n} shots${s.ice?', ice':''}${s.key?', key':''}${s.link?', chained':''}">${s.n}${s.key?KEY:''}${s.link?LINK:''}</div>`).join('')}<button class="add" data-add="${x}" aria-label="Add a shooter to column ${x+1}">+</button></div>`).join('');
+  $('dock').className=searching&&searching.auto?'busy':'';
   const a=ammo();
   $('ammo').innerHTML=Object.keys(P).filter(c=>a[c].need||a[c].have).map(c=>{const d=a[c].have-a[c].need;return`<div><i style="background:${P[c]}"></i>${NAME[c]}<span class="${d?'bad':''}">${a[c].have} / ${a[c].need}${d?` (${d>0?'+':''}${d})`:''}</span></div>`}).join('');
   panel()}
 // What the game's answers change. The shooters stay as they are, or a click on one would get lost
-function panel(){const free=cur&&cur.editable;
-  $('checks').innerHTML=!cur?'':!free?'<li>This level is read-only</li>':!found?'<li>Checking</li>':found.errors.map(t=>`<li class="bad">${t}</li>`).join('')+found.warnings.map(t=>`<li>Warning: ${t}</li>`).join('')||'<li class="good">Ready to save</li>';
+function panel(){const free=cur&&cur.editable,dealing=searching&&searching.auto;
+  $('checks').innerHTML=!cur?'':!free?'<li>This level is read-only</li>':!found?`<li>${dealing?'Shooters follow the ring':'Checking'}</li>`:found.errors.map(t=>`<li class="bad">${t}</li>`).join('')+found.warnings.map(t=>`<li>Warning: ${t}</li>`).join('')||'<li class="good">Ready to save</li>';
   const off=bot&&cur?bot.wins>cur.hi?bot.wins-cur.hi:Math.min(0,bot.wins-cur.lo):0;
-  $('bot').innerHTML=!bot?'Measuring':!bot.done?`Bot wins ${bot.wins} of ${bot.games} so far`:`Bot wins ${bot.wins} of ${GAMES} (${Math.round(bot.wins/GAMES*100)}%). `+(!off?'<span class="good">Fits the level sheet</span>':Math.abs(off)<=SLACK?'At the edge':`<span class="bad">Too ${off>0?'easy':'hard'}</span>`);
+  $('bot').innerHTML=!bot?dealing?'Dealing shooters':'Measuring':!bot.done?`Bot wins ${bot.wins} of ${bot.games} so far`:`Bot wins ${bot.wins} of ${GAMES} (${Math.round(bot.wins/GAMES*100)}%). `+(!off?'<span class="good">Fits the level sheet</span>':Math.abs(off)<=SLACK?'At the edge':`<span class="bad">Too ${off>0?'easy':'hard'}</span>`);
   $('mark').style.cssText=bot&&bot.games?`left:${bot.wins/bot.games*100}%`:'display:none';
   if(cur){$('band').style.cssText=`left:${cur.lo/1.5}%;width:${(cur.hi-cur.lo)/1.5}%`;$('goal').textContent=`Green: where this ${CLASS[cur.difficulty].toLowerCase()} level should be (${cur.lo} to ${cur.hi} wins)`;$('class').textContent=CLASS[cur.difficulty];$('class').className='badge d'+cur.difficulty}
+  const c=counts();$('autoOn').checked=!!free&&L.auto;$('autoOn').disabled=!free;
+  if(!$('counts').innerHTML)$('counts').innerHTML=Object.entries(KINDS).map(([k,[n]])=>`<div>${n}<span><button data-count="${k}" data-by="-1" aria-label="Less: ${n}">-</button><b></b><button data-count="${k}" data-by="1" aria-label="More: ${n}">+</button></span></div>`).join('');
+  document.querySelectorAll('[data-count]').forEach(b=>{const k=b.dataset.count,by=+b.dataset.by;b.disabled=!free||!L.auto||(by<0?c[k]<=0:c[k]>=KINDS[k][1]);b.parentNode.children[1].textContent=c[k]});
+  lostBars();
   if(cur)$('size').textContent=`${L.rings.length} rings, ${L.cols.flat().length} shooters`;
   const N=L.rings.length;$('save').disabled=!free||!found||found.errors.length>0;$('undo').disabled=!past.length;$('redo').disabled=!next.length;$('less').disabled=!free||N<=8;$('more').disabled=!free||N>=16;
-  $('play').disabled=$('open').disabled=!cur;$('over').disabled=!free||!drafted(cur.index);$('fix').disabled=$('deal').disabled=!free;$('stop').hidden=!searching;$('crate').disabled=!free;$('crate').setAttribute('aria-pressed',L.crates>0);
+  $('play').disabled=$('open').disabled=!cur;$('over').disabled=!free||!drafted(cur.index);$('fix').disabled=!free||L.auto;$('deal').disabled=!free;$('link').disabled=$('save').disabled;$('another').hidden=!sampled;$('fresher').disabled=$('overview').disabled=!list;$('stop').hidden=!searching;$('crate').disabled=!free;$('crate').setAttribute('aria-pressed',L.crates>0);
   document.querySelectorAll('.add').forEach(b=>b.disabled=!free);document.querySelectorAll('[data-ask]').forEach(b=>b.disabled=!free||!!searching||b.dataset.ask!='fix'&&!(bot&&bot.done&&found&&!found.errors.length));
   document.querySelectorAll('[data-tool]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.tool==tool);b.disabled=!free})}
+
+// The steps at which the bot's lost games ended. A bar moves the frame there
+function lostBars(){const l=bot&&bot.done&&bot.lost,sum=l?l.reduce((a,b)=>a+b,0):0;let html='';
+  if(sum){const last=l.findLastIndex(n=>n),most=Math.max(...l);for(let i=1;i<=last;i++)html+=`<button data-step="${i}" aria-label="Step ${i}: ${l[i]} lost" title="Step ${i}: ${l[i]} lost"><i style="height:${l[i]/most*100}%"></i></button>`;
+    $('lostAt').textContent=`Most losses at step ${l.indexOf(most)} of ${last}. Click a bar to see its rings.`}
+  else $('lostAt').textContent=l?'The bot lost no game.':'Known when the bot is done.';
+  $('lost').hidden=!sum;if($('lost').dataset.was!=html){$('lost').innerHTML=html;$('lost').dataset.was=html}
+  for(const b of $('lost').children)b.setAttribute('aria-pressed',!all&&top_==+b.dataset.step+cur.start)}
 
 // Talking to the game. Every question has a slot; only the latest answer of a slot counts, and an edit empties them all, so nothing old lands on a newer level.
 let unity,number=0,slots={},timer;
 const tell=(method,...lines)=>unity.SendMessage('Ring Bridge',method,lines.join('\n'));
 function ask(slot,method,lines,ok,fail){slots[slot]={id:++number,ok,fail};tell(method,number,...lines)}
-window.ringBridge=(kind,id,a)=>{const s=Object.values(slots).find(s=>s.id==id);if(s)kind=='fail'?(s.fail||note)(a.message):s.ok(a)};
-const note=t=>{$('note').hidden=!t;$('note').textContent=t||''},say=t=>{$('say').hidden=!t;$('say').textContent=t||''},answer=t=>$('answer').textContent=t;
+window.ringBridge=(kind,id,a)=>{if(kind=='all')return got(a);const s=Object.values(slots).find(s=>s.id==id);if(s)kind=='fail'?(s.fail||note)(a.message):s.ok(a)};
+const note=t=>{$('note').hidden=!t;$('note').textContent=t||''},say=t=>{$('say').hidden=!t;$('say').textContent=t||''},answer=t=>{$('answer').textContent=t;follow('')},follow=t=>$('follow').textContent=t||'Paint the ring and they follow it.';
 // Drafts stay in this browser
-const key=i=>'jk-level-'+(i+1),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{note('This browser keeps no drafts. Save the level to a file.')}}};
+const key=i=>'jk-level-'+(i+1),autoKey=i=>'jk-auto-'+(i+1),store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{note('This browser keeps no drafts. Save the level to a file.')}}};
 const drafted=i=>store.get(key(i))!=null;
 const name=i=>{const o=$('level').options[i];if(o)o.textContent=o.dataset.name+(drafted(i)?' (draft)':'')};
-const measure=()=>{timer=setTimeout(()=>ask('bot','Measure',[text()],a=>{bot=a;panel()},()=>{}),600)};
+const keep=()=>{store.set(key(cur.index),text());store.set(autoKey(cur.index),L.auto?'1':null)},forget=i=>{store.set(key(i),null);store.set(autoKey(i),null);name(i)};
+// quiet: the wins are known already, only where it is lost is not
+const measure=quiet=>{timer=setTimeout(()=>ask('bot','Measure',[text()],a=>{if(quiet&&!a.done)return;bot=a;panel()},()=>{}),600)};
 // The hand comes first: a search ends when a stroke, a drag or the ammo box begins
-function halt(){if(!searching)return;const{was}=searching;slots={};tell('Stop','');searching=null;answer('');if(was==null)measure();else bot={wins:was,games:GAMES,done:true};panel()}
+function halt(){if(!searching)return;const{was,before,auto,noted,seed}=searching;slots={};tell('Stop','');searching=null;answer('');$('dock').className='';   // no draw(): a shooter being dragged must stay the same element
+  if(auto)held={noted,seed};else if(was==null)measure();else{bot=before;if(!bot.lost)measure(true)}panel()}
+// The hand did nothing after all: the shooters go on following
+const resume=()=>{if(searching)return;if(held)deal(counts(),held.noted,held.seed);else if(L.auto&&behind())deal(counts(),true)};
 // After every change of the level. known: the bot's result, when a search has just measured it. fresh: the game's own level, no draft to keep
-function settle(known,fresh){slots={};clearTimeout(timer);tell('Stop','');searching=null;bot=known||null;found=null;note('');
-  if(cur.editable){if(!fresh)store.set(key(cur.index),text());ask('check','Check',[text()],a=>{found=a;panel()},m=>{found={errors:[m],warnings:[]};panel()})}
-  if(!known)measure();
+function settle(known,fresh){slots={};clearTimeout(timer);tell('Stop','');searching=null;want=held=null;bot=known||null;found=null;note('');
+  if(cur.editable){if(!fresh)keep();ask('check','Check',[text()],a=>{found=a;panel()},m=>{found={errors:[m],warnings:[]};panel()})}
+  measure(!!known);
   name(cur.index);draw()}
-function edit(change){if(!cur||!cur.editable||painting)return;const was=JSON.stringify(L);change();if(JSON.stringify(L)==was)return;past.push(was);next=[];moved=[];answer('');settle()}
+// hand: a change of the shooters themselves, which Auto would undo with the next stroke
+function edit(change,hand){if(!cur||!cur.editable||painting)return;const was=JSON.stringify(L);change();if(JSON.stringify(L)==was)return;past.push(was);next=[];moved=[];sampled=false;answer('');
+  const off=hand&&L.auto;if(off)L.auto=false;if(L.auto)deal(counts(),true);else settle();if(off)follow('Auto shooters is off now, so your change stays.')}
+// New shooters for the ring, brought to the difficulty of the place. noted: Undo has the state before already
+function deal(w,noted,seed=1){noted=noted||!!(searching&&searching.auto&&searching.noted);slots={};clearTimeout(timer);tell('Stop','');want=w;held=null;searching={auto:true,noted,seed,was:null,last:null};bot=found=null;note('');keep();name(cur.index);answer('');follow('Dealing shooters');
+  ask('search','Auto',[w.ice,w.links,w.locks,seed,text()],a=>{if(a.done)return finish(a);searching.last=a;follow(`Dealing shooters. Best so far: ${a.wins} wins of ${GAMES}`)},m=>{settle();follow(m)});if(searching)draw()}
+// Another level in the place of this one, one step to undo
+function swap(o,fresh){if(JSON.stringify(o)==JSON.stringify(L))return;past.push(JSON.stringify(L));next=[];moved=[];sampled=false;answer('');L=o;settle(null,fresh)}
+// A level from outside: a file, a link or a new one. Undo brings back what this browser had in its place
+function take(a,auto){const n=parseInt(a.text.slice(4))-1,o=parse(a.text);if(!a.editable){resume();return note(`Level ${n+1} is read-only`)}o.auto=auto;
+  if(cur&&n==cur.index){swap(o);note('');return resume()}
+  let old=[];const d=store.get(key(n));if(d)try{const q=parse(d);q.auto=store.get(autoKey(n))=='1';if(JSON.stringify(q)!=JSON.stringify(o))old=[JSON.stringify(q)]}catch{}
+  show(a,old);L.auto=auto;settle();if(old.length)answer('You had a draft of this level. Undo brings it back.')}
 // A level from the game takes the place of the one on the page. before: what Undo brings back
-function show(a,before){const n=parseInt(a.text.slice(4))-1,same=cur&&cur.index==n;cur={index:n,difficulty:a.difficulty,lo:a.lo,hi:a.hi,editable:a.editable};L=parse(a.text);past=before||[];next=[];moved=[];answer('');
-  if(!same){top_=2;all=false}$('level').value=n;store.set('jk-last',n)}
-function go(i){slots={};clearTimeout(timer);const d=store.get(key(i)),fresh=()=>ask('level','Load',[i],a=>{show(a);settle(null,true)});
-  if(d)ask('level','Read',[d],a=>{show(a);settle()},()=>{store.set(key(i),null);name(i);fresh()});else fresh()}
+function show(a,before){const n=parseInt(a.text.slice(4))-1,same=cur&&cur.index==n;cur={index:n,difficulty:a.difficulty,lo:a.lo,hi:a.hi,editable:a.editable,start:3-a.late};L=parse(a.text);want=held=null;past=before||[];next=[];moved=[];sampled=false;answer('');
+  if(!same){top_=cur.start;all=false}$('level').value=n;store.set('jk-last',n)}
+function go(i){slots={};clearTimeout(timer);const d=store.get(key(i)),fresh=()=>ask('level','Load',[i],a=>{show(a);L.auto=a.editable;settle(null,true)});
+  if(d)ask('level','Read',[d],a=>{show(a);L.auto=store.get(autoKey(i))=='1';if(L.auto&&behind())deal(counts(),true);else settle()},()=>{forget(i);fresh()});else fresh()}
 
+const dab=([k,l])=>{const n=parts();for(let i=0;i<n;i++)put([k,(l+W/n*i)%W])};
 function put([k,l]){const b=at(k,l);
-  if(P[tool]||tool=='S'){if(b>=0)L.big.splice(b,1);if(L.key&&L.key.k==k&&L.key.l==l&&(tool=='S'||tool=='Y'||tool=='O'))L.key=null;L.rings[k][l]=tool}
-  else if(tool=='key'){const c=L.rings[k][l];if(b<0&&!'SYO'.includes(c))L.key=L.key&&L.key.k==k&&L.key.l==l?null:{k,l}}
+  if(P[tool]||tool=='S'){if(b>=0)L.big.splice(b,1);const o=L.locks.findIndex(o=>o.k==k&&o.l==l);
+    if(o>=0&&L.rings[k][l]!=tool){const rest=patch(k,l).find(p=>p[0]!=k||p[1]!=l);if(rest)L.locks[o]={k:rest[0],l:rest[1]};else L.locks.splice(o,1)}   // a lock stays with what is left of its patch
+    L.rings[k][l]=tool}
+  else if(tool=='lock'){const all=patch(k,l),on=o=>all.some(p=>p[0]==o.k&&p[1]==o.l);if(L.locks.some(on))L.locks=L.locks.filter(o=>!on(o));else if(!'SYO'.includes(L.rings[k][l])&&!all.some(p=>at(...p)>=0))L.locks.push({k,l})}
   else if(tool=='big'){if(b>=0)L.big.splice(b,1);else{const K=Math.min(k,L.rings.length-3),l0=l,c=L.rings[k][l];if(c=='S')return;
-    for(let i=0;i<9;i++)if(at(K+(i/3|0),(l0+i%3)%W)>=0)return;for(let i=0;i<9;i++)L.rings[K+(i/3|0)][(l0+i%3)%W]=c;L.big.push({k:K,l:l0});if(L.key&&at(L.key.k,L.key.l)>=0)L.key=null}}}
+    for(let i=0;i<9;i++)if(at(K+(i/3|0),(l0+i%3)%W)>=0)return;for(let i=0;i<9;i++)L.rings[K+(i/3|0)][(l0+i%3)%W]=c;L.big.push({k:K,l:l0});L.locks=L.locks.filter(o=>at(o.k,o.l)<0)}}}
 // The block under a point of the page, worked out from its angle and distance: the thin gaps between blocks count too
 function cell(x,y){const m=$('ring').getScreenCTM(),px=(x-m.e)/m.a,py=(m.f-y)/m.d,k=Math.floor((Math.hypot(px,py)-IN)/wide());
   return k<0||k>=L.rings.length?null:[k,Math.floor((Math.atan2(py,px)/(Math.PI*2)+1)*W)%W]}
 let painting=false,from;
-$('ring').onpointerdown=e=>{const c=cell(e.clientX,e.clientY);if(!c||e.button||!cur||!cur.editable||['ice','link','lock','ammo','del'].includes(tool))return;e.preventDefault();halt();
-  if(!P[tool]&&tool!='S')return edit(()=>put(c));painting=JSON.stringify(L);from=[e.clientX,e.clientY];put(c);draw()};
-$('ring').onpointerleave=()=>$('spot').textContent='drag to paint';
-onpointermove=e=>{const over=cell(e.clientX,e.clientY);if(over&&$('ring').contains(e.target))$('spot').textContent=`ring ${over[0]+1} from the castle, lane ${over[1]+1}`;
+$('ring').onpointerdown=e=>{const c=cell(e.clientX,e.clientY);if(!c||e.button||!cur||!cur.editable||['ice','link','key','ammo','del'].includes(tool))return;e.preventDefault();halt();
+  if(!P[tool]&&tool!='S'){edit(()=>put(c),tool=='lock');return resume()}painting=JSON.stringify(L);from=[e.clientX,e.clientY];dab(c);draw()};
+$('ring').onpointerleave=()=>{$('spot').textContent='drag to paint';over=null;mirror()};
+onpointermove=e=>{const c=cell(e.clientX,e.clientY);if($('ring').contains(e.target)){over=c;mirror()}if(c&&over)$('spot').textContent=`ring ${over[0]+1} from the castle, lane ${over[1]+1}`;
   if(!painting)return;const dx=e.clientX-from[0],dy=e.clientY-from[1],n=Math.ceil(Math.hypot(dx,dy)/6);   // a quick hand skips no block
-  for(let i=1;i<=n;i++){const c=cell(from[0]+dx*i/n,from[1]+dy*i/n);if(c)put(c)}from=[e.clientX,e.clientY];draw()};
+  for(let i=1;i<=n;i++){const c=cell(from[0]+dx*i/n,from[1]+dy*i/n);if(c)dab(c)}from=[e.clientX,e.clientY];draw()};
 // One stroke is one step to undo
-onpointerup=onpointercancel=()=>{if(!painting)return;const was=painting,now=L;painting=false;if(JSON.stringify(L)!=was){L=JSON.parse(was);edit(()=>L=now)}};
+onpointerup=onpointercancel=()=>{if(!painting)return;const was=painting,now=L;painting=false;if(JSON.stringify(L)!=was){L=JSON.parse(was);edit(()=>L=now)}else resume()};
 document.addEventListener('click',e=>{const b=e.target.closest('button,.sh');   // a shooter is no <button>: Firefox does not drag those
   if(!b||b.disabled)return;
   if(b.dataset.tool){tool=b.dataset.tool;draw()}
   if(b.id=='crate')edit(()=>L.crates=L.crates?0:1);
-  if(b.dataset.add)edit(()=>L.cols[b.dataset.add].push({c:P[tool]?tool:'R',n:24,ice:false,lock:false,link:''}));
-  if(b.classList.contains('sh')){const x=+b.dataset.x,y=+b.dataset.y;if(tool=='ammo')return shots(x,y);let why='';edit(()=>{const s=L.cols[x][y],free=!s.ice&&!s.lock&&!s.link;
+  if(b.dataset.add)edit(()=>L.cols[b.dataset.add].push({c:P[tool]?tool:'R',n:20,ice:false,key:false,link:''}),true);
+  if(b.classList.contains('sh')){const x=+b.dataset.x,y=+b.dataset.y;if(tool=='ammo')return shots(x,y);let why='';edit(()=>{const s=L.cols[x][y],free=!s.ice&&!s.key&&!s.link;
     const unlink=t=>L.cols.flat().forEach(o=>{if(t&&o.link==t)o.link=''});
-    if(P[tool])s.c=tool;else if(tool=='ice'){if(free||s.ice)s.ice=!s.ice}else if(tool=='lock'){if(s.lock)s.lock=false;else if(free&&!'YO'.includes(s.c)){L.cols.flat().forEach(o=>o.lock=false);s.lock=true}}
-    else if(tool=='link'){if(s.link)unlink(s.link);else{const m=[L.cols[x+1]?.[y],L.cols[x-1]?.[y]].find(m=>m&&m.c!=s.c&&!m.ice&&!m.lock&&!m.link),t=[...'abcdefgh'].find(t=>!L.cols.flat().some(o=>o.link==t));if(free&&m&&t)s.link=m.link=t;else why='A chain needs two free shooters of different colors side by side.'}}
+    if(P[tool])s.c=tool;else if(tool=='ice'){if(free||s.ice)s.ice=!s.ice}else if(tool=='key'){if(s.key||free&&!'YO'.includes(s.c))s.key=!s.key}
+    else if(tool=='link'){if(s.link)unlink(s.link);else{const m=[L.cols[x+1]?.[y],L.cols[x-1]?.[y]].find(m=>m&&m.c!=s.c&&!m.ice&&!m.key&&!m.link),t=[...'abcdefgh'].find(t=>!L.cols.flat().some(o=>o.link==t));if(free&&m&&t)s.link=m.link=t;else why='A chain needs two free shooters of different colors side by side.'}}
     else if(tool=='del'){unlink(s.link);L.cols[x].splice(y,1)}
-    });if(why)answer(why)}});
-function shots(x,y){if(!cur.editable)return;halt();const d=$('shots');$('shotsN').value=L.cols[x][y].n;d.returnValue='';d.onclose=()=>{const n=+$('shotsN').value;if(d.returnValue=='ok'&&n>0&&n<100)edit(()=>L.cols[x][y].n=Math.floor(n))};d.showModal();$('shotsN').select()}
-const slide=t=>{all=false;top_=Math.max(2,Math.min(L.rings.length,t));draw()};
+    },true);if(why)answer(why)}});
+function shots(x,y){if(!cur.editable)return;halt();const d=$('shots');$('shotsN').value=L.cols[x][y].n;d.returnValue='';d.onclose=()=>{const n=+$('shotsN').value;if(d.returnValue=='ok'&&n>0&&n<100)edit(()=>L.cols[x][y].n=Math.floor(n),true);resume()};d.showModal();$('shotsN').select()}
+const slide=t=>{all=false;top_=Math.max(cur?cur.start:2,Math.min(L.rings.length+6,t));draw()};
 const pull=e=>{const b=$('strip').getBoundingClientRect();slide(L.rings.length-Math.floor((e.clientY-b.top)/b.height*L.rings.length))};
 $('strip').onpointerdown=e=>{$('strip').setPointerCapture(e.pointerId);pull(e)};$('strip').onpointermove=e=>{if($('strip').hasPointerCapture(e.pointerId))pull(e)};
 $('strip').onkeydown=e=>{const d={ArrowUp:1,ArrowDown:-1}[e.key];if(d){e.preventDefault();slide(top_+d)}};
@@ -251,43 +324,83 @@ $('ring').onwheel=e=>{e.preventDefault();slide(top_+(e.deltaY<0?1:-1))};
 $('all').onclick=()=>{all=!all;draw()};
 let drag;$('dock').ondragstart=e=>{const b=e.target.closest('.sh');if(b&&cur.editable){halt();drag=[+b.dataset.x,+b.dataset.y];e.dataTransfer.setData('text','')}};
 $('dock').ondragover=e=>e.preventDefault();
-$('dock').ondrop=e=>{e.preventDefault();const c=e.target.closest('.col'),t=e.target.closest('.sh');if(!c||!drag)return;const[x,y]=drag;drag=null;edit(()=>{const s=L.cols[x].splice(y,1)[0],to=L.cols[c.dataset.x];to.splice(t?+t.dataset.y:to.length,0,s)})};
+$('dock').ondrop=e=>{e.preventDefault();const c=e.target.closest('.col'),t=e.target.closest('.sh');if(!c||!drag)return;const[x,y]=drag;drag=null;edit(()=>{const s=L.cols[x].splice(y,1)[0],to=L.cols[c.dataset.x];to.splice(t?+t.dataset.y:to.length,0,s)},true)};
+$('dock').ondragend=()=>{drag=null;resume()};
 const change=(method,...first)=>ask('level',method,[...first,text()],a=>edit(()=>L=parse(a.text)),answer);
 $('fix').onclick=()=>change('Fix');
-$('deal').onclick=()=>change('Deal',Math.floor(Math.random()*1e6));
-$('over').onclick=()=>ask('level','Load',[cur.index],a=>{edit(()=>L=parse(a.text));store.set(key(cur.index),null);name(cur.index);draw()});
+const any=()=>Math.floor(Math.random()*1e6);
+$('deal').onclick=()=>deal(counts(),false,any());
+$('autoOn').onchange=()=>edit(()=>L.auto=$('autoOn').checked);
+$('counts').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){const c={...counts()};c[b.dataset.count]+=+b.dataset.by;deal(c,false)}};
+$('lost').onclick=e=>{const b=e.target.closest('button');if(b)slide(+b.dataset.step+cur.start)};
+$('parts').onchange=()=>mirror();
+$('over').onclick=()=>ask('level','Load',[cur.index],a=>{const o=parse(a.text);o.auto=true;swap(o,true);forget(cur.index);draw()});
 $('level').onchange=()=>go(+$('level').value);
 $('open').onclick=()=>$('file').click();
-$('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;const t=await f.text();
-  ask('level','Read',[t],a=>{const n=parseInt(a.text.slice(4))-1;if(!a.editable)return note(`Level ${n+1} is read-only`);
-    if(n==cur.index){const o=parse(a.text);edit(()=>L=o);return note('')}
-    let old=[];const d=store.get(key(n));if(d&&d!=a.text)try{old=[JSON.stringify(parse(d))]}catch{}   // Undo brings this browser's own draft back
-    show(a,old);settle()},m=>note(`${f.name}: ${m}`))};
-$('less').onclick=()=>edit(()=>{L.rings.pop();L.big=L.big.filter(b=>b.k+3<=L.rings.length);if(L.key&&L.key.k>=L.rings.length)L.key=null});
+$('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;if(f.size>MOST)return note(`${f.name}: this is not a level file`);const t=await f.text();
+  ask('level','Read',[t],a=>take(a,false),m=>note(`${f.name}: ${m}`))};
+$('less').onclick=()=>edit(()=>{L.rings.pop();L.big=L.big.filter(b=>b.k+3<=L.rings.length);L.locks=L.locks.filter(o=>o.k<L.rings.length)});
 $('more').onclick=()=>edit(()=>L.rings.push(L.rings.at(-1).slice()));
-const step=(from,to)=>{if(from.length&&!painting){to.push(JSON.stringify(L));L=JSON.parse(from.pop());moved=[];answer('');settle()}};
+const step=(from,to)=>{if(from.length&&!painting){to.push(JSON.stringify(L));L=JSON.parse(from.pop());moved=[];sampled=false;answer('');want=null;if(L.auto&&behind())deal(counts(),true);else settle()}};
 $('undo').onclick=()=>step(past,next);$('redo').onclick=()=>step(next,past);
-onkeydown=e=>{const k=e.key.toLowerCase();if(!cur||$('shots').open)return;if((k=='enter'||k==' ')&&e.target.classList.contains('sh')){e.preventDefault();return e.target.click()}if((e.ctrlKey||e.metaKey)&&(k=='y'||k=='z'&&e.shiftKey)){e.preventDefault();step(next,past)}else if((e.ctrlKey||e.metaKey)&&k=='z'){e.preventDefault();step(past,next)}
+onkeydown=e=>{const k=e.key.toLowerCase();if(!cur||document.querySelector('dialog[open]'))return;if((k=='enter'||k==' ')&&e.target.classList.contains('sh')){e.preventDefault();return e.target.click()}if((e.ctrlKey||e.metaKey)&&(k=='y'||k=='z'&&e.shiftKey)){e.preventDefault();step(next,past)}else if((e.ctrlKey||e.metaKey)&&k=='z'){e.preventDefault();step(past,next)}
   else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&k>='1'&&k<='8'&&e.target.tagName!='SELECT'&&cur.editable){tool=Object.keys(P)[k-1];draw()}};
-const text=()=>['JK1 '+(cur.index+1),...L.rings.map(r=>'ring '+r.join('')),...L.cols.map(c=>'col '+c.map(s=>s.c+s.n+(s.ice?'i':'')+(s.lock?'x':'')+s.link).join(' ')),...(L.key?[`key ${L.key.k} ${L.key.l}`]:[]),...L.big.map(b=>`big ${b.k} ${b.l}`),...(L.crates?['crates '+L.crates]:[])].join('\n')+'\n';
+const text=()=>['JK1 '+(cur.index+1),...L.rings.map(r=>'ring '+r.join('')),...L.cols.map(c=>'col '+c.map(s=>s.c+s.n+(s.ice?'i':'')+(s.key?'k':'')+s.link).join(' ')),...L.locks.map(o=>`lock ${o.k} ${o.l}`),...L.big.map(b=>`big ${b.k} ${b.l}`),...(L.crates?['crates '+L.crates]:[])].join('\n')+'\n';
 $('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text()],{type:'text/plain'}));a.download=`level-${String(cur.index+1).padStart(3,'0')}.txt`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)};
 $('play').onclick=()=>{say('');$('unity-canvas').style.visibility='';ask('play','Play',[text()],()=>{})};
 // Easier, Harder, Fix: the game swaps shooters and lets the bot play. An edit meanwhile ends it
-document.querySelectorAll('[data-ask]').forEach(b=>b.onclick=()=>{const way=b.dataset.ask,was=bot&&bot.done?bot.wins:null;clearTimeout(timer);slots={};searching={way,was,last:null};answer('Searching');
+document.querySelectorAll('[data-ask]').forEach(b=>b.onclick=()=>{const way=b.dataset.ask,was=bot&&bot.done?bot.wins:null;clearTimeout(timer);slots={};searching={way,was,before:bot,last:null};answer('Searching');
   ask('search','Search',[way,was??0,text()],a=>{if(a.done)return finish(a);searching.last=a;answer(`Try ${a.tries} of 200. Best so far: ${a.wins} wins of ${GAMES}`)},m=>{searching=null;answer(m);settle()});if(!bot?.done)bot=null;draw()});
-$('stop').onclick=()=>{const a=searching.last;if(a)finish(a,true);else{answer('');settle(searching.was==null?null:{wins:searching.was,games:GAMES,done:true})}};
-function finish(a,stopped){const{was}=searching,old=L,shot=(o,x,y)=>{const s=o.cols[x]?.[y];return s?s.c+s.n:''};searching=null;
-  const known=a.wins<0?null:{wins:a.wins,games:GAMES,done:true},o=parse(a.text),now=[];o.cols.forEach((c,x)=>c.forEach((s,y)=>{if(shot(old,x,y)!=s.c+s.n)now.push(x+','+y)}));
-  if(JSON.stringify(o)!=JSON.stringify(L)){past.push(JSON.stringify(L));next=[];L=o}moved=now;settle(known);
+$('stop').onclick=()=>{const a=searching.last;if(a)finish(a,true);else{answer('');settle(searching.was==null?null:searching.before)}};
+function finish(a,stopped){const{was,auto,noted}=searching,asked=want,old=L,shot=(o,x,y)=>{const s=o.cols[x]?.[y];return s?s.c+s.n:''};searching=null;
+  const known=a.wins<0?null:{wins:a.wins,games:GAMES,done:true},o=parse(a.text),now=[];o.auto=L.auto;if(!auto)o.cols.forEach((c,x)=>c.forEach((s,y)=>{if(shot(old,x,y)!=s.c+s.n)now.push(x+','+y)}));
+  if(JSON.stringify(o)!=JSON.stringify(L)){if(!noted){past.push(JSON.stringify(L));next=[]}L=o}moved=now;sampled=false;settle(known);
+  if(auto){const c=obstacles();return follow((stopped?'Stopped. ':a.wins<a.lo-SLACK?'This ring is too hard to win in time. Put more of one color together, or take a ring away. ':a.wins<a.lo?'A little harder than its place asks for. ':a.wins>a.hi?'Easier than its place asks for. Mix the colors more, or add a ring. ':'Shooters follow the ring. ')+(Object.keys(KINDS).some(k=>c[k]!=asked[k])?'Not every obstacle found a place. ':'')+`Bot: ${a.wins} wins of ${GAMES}.`)}
   const n=now.length,wins=was==null?`Bot: ${a.wins} wins of ${GAMES}.`:`Bot: ${was} to ${a.wins} wins of ${GAMES}.`;
   answer(a.wins<0?'Ammo matched. The errors that are left need your hand.':(stopped?'Stopped. ':a.wins<a.lo||a.wins>a.hi?'Closest found: ':'')+(n?`${n} shooters changed. `:'No shooter moved. ')+wins)}
+// New level: another layout for a place in the level sheet
+let kind=0,busy=false;
+const places=()=>{const own=[...list].map((c,i)=>c=='EMHS'[kind]?i:-1).filter(i=>i>=0),first=own.includes(cur.index)?cur.index:own.find(i=>!drafted(i))??own[0];
+  $('place').innerHTML=own.map(i=>`<option value="${i}" ${i==first?'selected':''}>Level ${i+1}${drafted(i)?' (draft)':''}</option>`).join('');
+  $('kinds').innerHTML=CLASS.map((c,i)=>`<button type="button" data-kind="${i}" aria-pressed="${i==kind}">${c}</button>`).join('')};
+$('kinds').onclick=e=>{const b=e.target.closest('button');if(b&&!busy){kind=+b.dataset.kind;places();$('kinds').children[kind].focus()}};
+const wait=(on,t)=>{busy=on;$('making').textContent=t||'';$('create').disabled=$('place').disabled=on};
+function making(index){halt();clearTimeout(timer);wait(true,'Making a level');
+  ask('new','New',[index,any()],a=>{wait(false);$('fresh').close('made');take(a,true);sampled=true;panel()},m=>wait(false,m))}
+const newLevel=()=>{kind=cur.difficulty;wait(false);places();$('fresh').returnValue='';$('fresh').showModal()};
+$('fresher').onclick=newLevel;$('create').onclick=()=>making(+$('place').value);$('notNow').onclick=()=>$('fresh').close();
+$('another').onclick=()=>{newLevel();making(cur.index)};
+$('fresh').onclose=()=>{if($('fresh').returnValue=='made'||$('fresh').open)return;   // open: a late event of the time before
+  if(busy){delete slots.new;tell('Stop','')}wait(false);resume();if(!searching&&!(bot&&bot.lost)){clearTimeout(timer);measure(!!(bot&&bot.done))}};
+// A link carries the level behind the #, which no server gets to see
+const MOST=4000;   // characters: a level has about 1000, and a huge one would freeze this page at every visit
+const pack=async(t,s)=>{const out=[];for(const r=new Blob([t]).stream().pipeThrough(s).getReader();;){const{done,value}=await r.read();if(done)return Uint8Array.from(out);if(out.length+value.length>MOST)throw r.cancel();out.push(...value)}};
+$('link').onclick=async()=>{try{const b=await pack(text(),new CompressionStream('deflate-raw')),url=location.href.split('#')[0]+'#l='+btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+  try{await navigator.clipboard.writeText(url);answer('Link copied. It opens this level as it is now.')}catch{prompt('Copy this link',url)}}catch{note('This browser cannot make a link. Save the level to a file.')}};
+async function linked(){const m=location.hash.match(/^#l=(.*)$/);if(!m)return;history.replaceState(null,'',location.pathname+location.search);
+  const bad='The link is broken or cut off. Ask for it again.';let t;try{t=new TextDecoder().decode(await pack(Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),new DecompressionStream('deflate-raw')))}catch{return note(bad)}
+  document.querySelectorAll('dialog[open]').forEach(d=>d.close());halt();ask('level','Read',[t],a=>take(a,false),()=>{resume();note(bad)})}
+onhashchange=()=>{if(cur)linked()};
+// All levels at a glance. The game's own come once a visit, the drafts are read anew
+let made=[],asked=false;
+function got(a){const i=parseInt(a.text.slice(4))-1;made[i]=a.text;if($('levels').open)small(i)}
+function small(i){const c=$('grid').children[i]?.querySelector('canvas'),x=c&&c.getContext('2d');if(!x)return;let o;try{o=parse(store.get(key(i))||made[i]||'')}catch{o=parse(made[i]||'')}
+  const n=o.rings.length,w=70/n,q=Math.PI*2/W;x.clearRect(0,0,192,192);x.lineWidth=w+.6;
+  o.rings.forEach((r,k)=>{for(let l=0;l<W;){let e=l+1;while(e<W&&r[e]==r[l])e++;const c=r[l]=='S'?'#98a1b6':P[r[l]];if(c){x.strokeStyle=c;x.beginPath();x.arc(96,96,24+(k+.5)*w,-l*q,-e*q,true);x.stroke()}l=e}});
+  x.fillStyle='#d9975a';x.beginPath();x.arc(96,96,18,0,7);x.fill()}
+const sift=()=>[...$('grid').children].forEach((b,i)=>b.hidden=$('only').value!=''&&'EMHS'.indexOf(list[i].toUpperCase())!=$('only').value||$('mine').checked&&!drafted(i));
+$('only').innerHTML+=CLASS.map((c,i)=>`<option value="${i}">${c}</option>`).join('');$('only').onchange=$('mine').onchange=sift;
+$('overview').onclick=()=>{$('grid').innerHTML=[...list].map((c,i)=>{const d='EMHS'.indexOf(c.toUpperCase());return`<button data-go="${i}"><canvas width="192" height="192" aria-hidden="true"></canvas><span>Level ${i+1}${drafted(i)?' (draft)':''}</span><span class="badge d${d}">${CLASS[d]}</span></button>`}).join('');sift();
+  $('levels').showModal();$('grid').children[cur.index].focus();for(let i=0;i<list.length;i++)small(i);if(!asked){asked=true;ask('all','All',[''],()=>{})}};
+$('closeLevels').onclick=()=>$('levels').close();
+$('grid').onclick=e=>{const b=e.target.closest('button');if(b){$('levels').close();if(+b.dataset.go!=cur.index)go(+b.dataset.go)}};
 // The real game, the RING_TEST build beside this page
-draw();
+answer('');draw();
 {const F='Build/game.',s=document.createElement('script'),fail=e=>{console.error(e);say('The game did not load. Reload the page.')};s.src=F+'loader.js';s.onerror=fail;
   s.onload=()=>createUnityInstance($('unity-canvas'),{dataUrl:F+'data.unityweb',frameworkUrl:F+'framework.js.unityweb',codeUrl:F+'wasm.unityweb',streamingAssetsUrl:'StreamingAssets',companyName:'Jelly Knights',productName:'Jelly Knights level editor',productVersion:'1',devicePixelRatio:Math.min(devicePixelRatio,2),showBanner:m=>console.log(m)},p=>say(`Loading the game ${Math.round(p*100)}%`))
     .then(u=>{unity=u;u.SendMessage('Ring Game','Rest');say('Press Play to start the level here');
-      ask('list','List',[''],a=>{$('level').innerHTML=[...a.text].map((c,i)=>{const t=`Level ${i+1}, ${CLASS['EMHS'.indexOf(c.toUpperCase())]}${c<'a'?'':', read-only'}`;return`<option value="${i}" data-name="${t}">${t}</option>`}).join('');for(let i=0;i<a.text.length;i++)name(i);$('level').disabled=false;
-        const last=+(store.get('jk-last')??3);go(last>=0&&last<a.text.length?last:3)})}).catch(fail);
+      ask('list','List',[''],a=>{list=a.text;$('level').innerHTML=[...a.text].map((c,i)=>{const t=`Level ${i+1}, ${CLASS['EMHS'.indexOf(c.toUpperCase())]}${c<'a'?'':', read-only'}`;return`<option value="${i}" data-name="${t}">${t}</option>`}).join('');for(let i=0;i<a.text.length;i++)name(i);$('level').disabled=false;
+        const last=+(store.get('jk-last')??3);go(last>=0&&last<a.text.length?last:3);linked()})}).catch(fail);
   document.body.append(s)}
 </script>
 </body>
